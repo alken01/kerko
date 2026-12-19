@@ -56,7 +56,6 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseResponseCompression();
-app.UseResponseCaching();
 app.UseHttpsRedirection();
 app.UseCors();
 app.UseRouting();
@@ -71,6 +70,8 @@ if (!isTesting)
     app.UseRateLimiter();
 }
 
+// Cache hits must still pass through CORS, logging and rate limiting.
+app.UseResponseCaching();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/api/health");
