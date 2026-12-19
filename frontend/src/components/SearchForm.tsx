@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useTranslation } from "@/i18n/TranslationContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readSearch } from "@/services/searchSession";
 import { PhoneInput } from "./PhoneInput";
 import { TargaInput } from "./TargaInput";
 import { cardStyles } from "./ui/card-styles";
@@ -20,13 +21,11 @@ import {
 interface SearchFormProps {
   onClear: () => void;
   isLoading: boolean;
-  defaultValues?: { emri: string; mbiemri: string } | null;
 }
 
 export function SearchForm({
   onClear,
   isLoading,
-  defaultValues,
 }: SearchFormProps) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -68,20 +67,14 @@ export function SearchForm({
   }, []);
 
   useEffect(() => {
-    const urlTarga = searchParams.get("targa");
-    const urlTelefon = searchParams.get("telefon");
-    if (urlTarga) {
-      setActiveTab("targa");
-      setTarga(urlTarga);
-    } else if (urlTelefon) {
-      setActiveTab("telefon");
-      setTelefon(urlTelefon.startsWith(ALBANIAN_PHONE_PREFIX) ? urlTelefon : ALBANIAN_PHONE_PREFIX + urlTelefon);
-    } else if (defaultValues) {
-      setActiveTab("name");
-      setEmri(defaultValues.emri);
-      setMbiemri(defaultValues.mbiemri);
-    }
-  }, [defaultValues, searchParams]);
+    const query = readSearch(searchParams);
+    setEmri(query?.type === "person" ? query.emri : "");
+    setMbiemri(query?.type === "person" ? query.mbiemri : "");
+    setTarga(query?.type === "targa" ? query.targa : "");
+    const number = query?.type === "telefon" ? query.telefon : "";
+    setTelefon(number.startsWith(ALBANIAN_PHONE_PREFIX) ? number : ALBANIAN_PHONE_PREFIX + number);
+    if (query) setActiveTab(query.type === "person" ? "name" : query.type);
+  }, [searchParams]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,16 +117,25 @@ export function SearchForm({
     }
   };
 
-  const handleClear = () => {
+  const handleClear = useCallback(() => {
     setEmri("");
     setMbiemri("");
     setTarga("");
     setTelefon(ALBANIAN_PHONE_PREFIX);
     router.replace("/", { scroll: false });
-    if (onClear) {
-      onClear();
+    setShowHistory(false);
+    onClear();
+  }, [onClear, router]);
+
+  useEffect(() => {
+    function onEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      handleClear();
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     }
-  };
+    document.addEventListener("keydown", onEscape);
+    return () => document.removeEventListener("keydown", onEscape);
+  }, [handleClear]);
 
   const handleSelectHistory = (item: SearchHistoryItem) => {
     setShowHistory(false);
