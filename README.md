@@ -65,17 +65,3 @@ dotnet test
   to remain online
 - **CI:** GitHub Actions builds and tests changed frontend/backend code; it does
   not deploy the backend
-
-### Analytics backups
-
-Docker Compose sets `Analytics__BackupDirectory` to `/app/data/backups/daily`
-(`backend/data/backups/daily` on the host). The backend snapshots the analytics
-database on startup and once per UTC day. Each weekday has one slot. A new
-snapshot replaces that slot only after SQLite verifies its integrity. A failed
-backup is retried hourly. Omitting the directory disables scheduled backups.
-
-The live request log keeps its independent retention setting. These local
-snapshots contain search terms and IP addresses. Restrict access and keep
-a protected off-device copy for recovery after disk failure. To inspect logs
-outside Docker, open a copy of a completed snapshot. Avoid opening the live
-SQLite files from the host while the container is writing to them.

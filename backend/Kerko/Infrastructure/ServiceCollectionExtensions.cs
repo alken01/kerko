@@ -90,14 +90,6 @@ public static class ServiceCollectionExtensions
 
         services.AddHostedService<RequestLogWriter>();
         services.AddHostedService<AnalyticsRetentionService>();
-        var backupDirectory = configuration["Analytics:BackupDirectory"];
-        if (!string.IsNullOrWhiteSpace(backupDirectory))
-        {
-            services.AddHostedService(sp => new AnalyticsBackupService(
-                sp.GetRequiredService<IServiceScopeFactory>(),
-                sp.GetRequiredService<ILogger<AnalyticsBackupService>>(),
-                backupDirectory));
-        }
 
         services.AddHttpClient("IpGeo", c =>
         {
