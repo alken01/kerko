@@ -3,9 +3,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Kerko.Analytics;
 
 /// <summary>
-/// Prunes old rows from the analytics DB once a day so it doesn't grow unbounded
-/// on the server's small disk. RequestLogs older than Analytics:RetentionDays
-/// (default 90, 0 disables) and expired IpLocationCache entries are deleted.
+/// Cleans expired IP cache entries daily. Request logs are kept indefinitely
+/// unless Analytics:RetentionDays is explicitly set to a positive number.
 /// </summary>
 public class AnalyticsRetentionService(
     IServiceProvider serviceProvider,
@@ -14,12 +13,7 @@ public class AnalyticsRetentionService(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var retentionDays = configuration.GetValue<int>("Analytics:RetentionDays", 90);
-        if (retentionDays <= 0)
-        {
-            return;
-        }
-
+        var retentionDays = configuration.GetValue<int>("Analytics:RetentionDays");
         using var timer = new PeriodicTimer(TimeSpan.FromHours(24));
         do
         {
@@ -35,10 +29,14 @@ public class AnalyticsRetentionService(
             await using var scope = serviceProvider.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AnalyticsDbContext>();
 
-            var logCutoff = DateTime.UtcNow.AddDays(-retentionDays);
-            var removedLogs = await db.RequestLogs
-                .Where(r => r.TimestampUtc < logCutoff)
-                .ExecuteDeleteAsync(cancellationToken);
+            var removedLogs = 0;
+            if (retentionDays > 0)
+            {
+                var logCutoff = DateTime.UtcNow.AddDays(-retentionDays);
+                removedLogs = await db.RequestLogs
+                    .Where(r => r.TimestampUtc < logCutoff)
+                    .ExecuteDeleteAsync(cancellationToken);
+            }
 
             var geoCutoff = DateTime.UtcNow - IpGeolocationService.CacheTtl;
             var removedGeo = await db.IpLocations
