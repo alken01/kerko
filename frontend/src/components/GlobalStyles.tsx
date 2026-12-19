@@ -19,29 +19,8 @@ export function GlobalStyles() {
       }
     };
 
-    // Visual viewport resize handler for iOS keyboard
-    const handleViewportResize = () => {
-      if (window.visualViewport) {
-        document.documentElement.style.setProperty(
-          "--viewport-height",
-          `${window.visualViewport.height}px`
-        );
-      }
-    };
-
     document.addEventListener("focusin", handleFocus);
-
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", handleViewportResize);
-      handleViewportResize();
-    }
-
-    return () => {
-      document.removeEventListener("focusin", handleFocus);
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener("resize", handleViewportResize);
-      }
-    };
+    return () => document.removeEventListener("focusin", handleFocus);
   }, []);
 
   return null;

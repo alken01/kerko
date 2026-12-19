@@ -39,10 +39,12 @@ function getToken(): string {
 
 async function adminFetch<T>(
   path: string,
-  token?: string
+  token?: string,
+  signal?: AbortSignal
 ): Promise<T> {
   const t = token ?? getToken();
   const res = await fetch(`${API_URL}${path}`, {
+    signal,
     headers: {
       "X-Admin-Token": t,
       "ngrok-skip-browser-warning": "1",
@@ -138,7 +140,7 @@ export async function fetchStats(
 
 export async function fetchLogs(
   filters: LogFilters,
-  token?: string
+  signal: AbortSignal
 ): Promise<LogsResponse> {
   const params = new URLSearchParams();
   if (filters.endpoint) params.set("endpoint", filters.endpoint);
@@ -153,6 +155,7 @@ export async function fetchLogs(
   const qs = params.toString();
   return adminFetch<LogsResponse>(
     `/api/admin/logs${qs ? `?${qs}` : ""}`,
-    token
+    undefined,
+    signal
   );
 }

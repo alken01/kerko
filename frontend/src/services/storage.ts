@@ -104,34 +104,10 @@ export async function removeItemByKey(key: string): Promise<void> {
   }
 }
 
-export async function isItemSaved(
-  type: SavedItemType,
-  data: PersonResponse | RrogatResponse | TargatResponse | PatronazhistResponse
-): Promise<boolean> {
-  const db = await getDB();
-  const key = generateItemKey(type, data);
-  const existing = await db.getFromIndex("savedItems", "by-key", key);
-  return !!existing;
-}
-
 export async function getAllSavedItems(): Promise<SavedItem[]> {
   const db = await getDB();
   const items = await db.getAllFromIndex("savedItems", "by-savedAt");
   return items.reverse(); // Most recent first
-}
-
-export async function getSavedItemsByType(
-  type: SavedItemType
-): Promise<SavedItem[]> {
-  const db = await getDB();
-  const items = await db.getAllFromIndex("savedItems", "by-type", type);
-  return items.sort((a, b) => b.savedAt - a.savedAt);
-}
-
-export async function getAllSavedKeys(): Promise<Set<string>> {
-  const db = await getDB();
-  const items = await db.getAll("savedItems");
-  return new Set(items.map((item) => item.key));
 }
 
 // --- Search History ---

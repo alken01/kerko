@@ -4,6 +4,7 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   useCallback,
 } from "react";
@@ -23,7 +24,6 @@ import * as storage from "@/services/storage";
 interface SavedItemsContextType {
   savedItems: SavedItem[];
   savedCount: number;
-  savedKeys: Set<string>;
   saveItem: (
     type: SavedItemType,
     data: PersonResponse | RrogatResponse | TargatResponse | PatronazhistResponse
@@ -34,7 +34,6 @@ interface SavedItemsContextType {
     type: SavedItemType,
     data: PersonResponse | RrogatResponse | TargatResponse | PatronazhistResponse
   ) => boolean;
-  refreshSavedItems: () => Promise<void>;
   /** True when IndexedDB is unavailable (private browsing, quota, …). */
   storageError: boolean;
 }
@@ -49,15 +48,13 @@ export function SavedItemsProvider({
   children: React.ReactNode;
 }) {
   const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
-  const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
+  const savedKeys = useMemo(() => new Set(savedItems.map((item) => item.key)), [savedItems]);
   const [storageError, setStorageError] = useState(false);
 
   const refreshSavedItems = useCallback(async () => {
     try {
       const items = await storage.getAllSavedItems();
-      const keys = await storage.getAllSavedKeys();
       setSavedItems(items);
-      setSavedKeys(keys);
       setStorageError(false);
     } catch (error) {
       console.error("Failed to load saved items:", error);
@@ -77,7 +74,6 @@ export function SavedItemsProvider({
       const item = await storage.saveItem(type, data);
       if (item) {
         setSavedItems((prev) => [item, ...prev]);
-        setSavedKeys((prev) => new Set([...prev, item.key]));
         return true;
       }
       return false;
@@ -86,26 +82,13 @@ export function SavedItemsProvider({
   );
 
   const removeItem = useCallback(async (id: string) => {
-    const item = savedItems.find((i) => i.id === id);
     await storage.removeItem(id);
     setSavedItems((prev) => prev.filter((i) => i.id !== id));
-    if (item) {
-      setSavedKeys((prev) => {
-        const newKeys = new Set(prev);
-        newKeys.delete(item.key);
-        return newKeys;
-      });
-    }
-  }, [savedItems]);
+  }, []);
 
   const removeItemByKey = useCallback(async (key: string) => {
     await storage.removeItemByKey(key);
     setSavedItems((prev) => prev.filter((i) => i.key !== key));
-    setSavedKeys((prev) => {
-      const newKeys = new Set(prev);
-      newKeys.delete(key);
-      return newKeys;
-    });
   }, []);
 
   const isItemSaved = useCallback(
@@ -124,12 +107,10 @@ export function SavedItemsProvider({
       value={{
         savedItems,
         savedCount: savedItems.length,
-        savedKeys,
         saveItem,
         removeItem,
         removeItemByKey,
         isItemSaved,
-        refreshSavedItems,
         storageError,
       }}
     >

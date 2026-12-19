@@ -36,3 +36,15 @@ test("a superseded error cannot replace a newer result or stop its loading state
   await Promise.all([old, current]);
   assert.deepEqual(events, ["new", "done"]);
 });
+
+test("late load-more results cannot append to a new log filter", async () => {
+  const session = new SearchSession();
+  const rows = [];
+  const append = (page) => rows.push(...page);
+  const oldPage = Promise.withResolvers();
+  const old = session.run(() => oldPage.promise, append, assert.fail, () => assert.fail("stale completion"));
+  await session.run(async () => ["filtered"], append, assert.fail, () => {});
+  oldPage.resolve(["previous"]);
+  await old;
+  assert.deepEqual(rows, ["filtered"]);
+});
