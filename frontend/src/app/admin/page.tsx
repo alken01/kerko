@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { TokenGate } from "./TokenGate";
 import { StatsCards } from "./StatsCards";
@@ -36,12 +36,12 @@ export default function AdminPage() {
     window.location.reload();
   }
 
-  function handleUnauthorized() {
+  const handleUnauthorized = useCallback(() => {
     clearStoredToken();
     setToken(null);
-  }
+  }, []);
 
-  // Avoid flash of content before localStorage is read
+  // Avoid flash of content before sessionStorage is read
   if (!mounted) {
     return null;
   }

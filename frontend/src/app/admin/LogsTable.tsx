@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { SearchSession } from "@/services/searchSession";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -131,50 +132,44 @@ export function LogsTable({ filters, onUnauthorized }: LogsTableProps) {
 
   const groups = useMemo(() => groupLogsByDate(logs), [logs]);
 
-  const loadInitial = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    setLogs([]);
-    setNextCursor(null);
+  const [session] = useState(() => new SearchSession());
 
-    fetchLogs({ ...filters, limit: 50 })
-      .then((data) => {
-        setLogs(data.items);
+  const loadPage = useCallback((cursor?: string) => {
+    setLoading(!cursor);
+    setLoadingMore(Boolean(cursor));
+    setError(null);
+    if (!cursor) {
+      setLogs([]);
+      setNextCursor(null);
+    }
+
+    void session.run(
+      (signal) => fetchLogs({ ...filters, limit: 50, cursor }, signal),
+      (data) => {
+        setLogs((previous) => cursor ? [...previous, ...data.items] : data.items);
         setNextCursor(data.nextCursor);
-        setLoading(false);
-      })
-      .catch((err) => {
+      },
+      (err) => {
         if (err instanceof AdminUnauthorizedError) {
           onUnauthorized();
         } else {
-          setError("Failed to load logs.");
+          setError(cursor ? "Failed to load more logs." : "Failed to load logs.");
         }
+      },
+      () => {
         setLoading(false);
-      });
-  }, [filters, onUnauthorized]);
+        setLoadingMore(false);
+      }
+    );
+  }, [filters, onUnauthorized, session]);
 
   useEffect(() => {
-    loadInitial();
-  }, [loadInitial]);
+    loadPage();
+    return () => session.cancel();
+  }, [loadPage, session]);
 
   function loadMore() {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-
-    fetchLogs({ ...filters, limit: 50, cursor: nextCursor })
-      .then((data) => {
-        setLogs((prev) => [...prev, ...data.items]);
-        setNextCursor(data.nextCursor);
-        setLoadingMore(false);
-      })
-      .catch((err) => {
-        if (err instanceof AdminUnauthorizedError) {
-          onUnauthorized();
-        } else {
-          setError("Failed to load more logs.");
-        }
-        setLoadingMore(false);
-      });
+    if (nextCursor && !loadingMore) loadPage(nextCursor);
   }
 
   if (loading) {
