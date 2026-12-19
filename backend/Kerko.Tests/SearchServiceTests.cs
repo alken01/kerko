@@ -1,7 +1,9 @@
+using System.Data.Common;
 using Kerko.Infrastructure;
 using Kerko.Models;
 using Kerko.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NUnit.Framework;
 
 namespace Kerko.Tests;
@@ -63,6 +65,57 @@ public class SearchServiceTests
     private static Person MakePerson(int id, string emer, string mbiemer, string qyteti)
     {
         return new() { Id = id, Emer = emer, Mbiemer = mbiemer, Qyteti = qyteti };
+    }
+
+    [TestCase("kuç", "a", "Mbiem")]
+    [TestCase("k", "and", "Em")]
+    [TestCase("ku", "an", "Mbiem")]
+    public async Task Search_UsesLongerPrefixForPageAndCount(string surname, string firstName, string indexPrefix)
+    {
+        var plans = new SearchPlans();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlite(_db.Database.GetDbConnection())
+            .AddInterceptors(plans)
+            .Options;
+        await using var db = new ApplicationDbContext(options);
+
+        // A full page triggers the count query on each of the four tables.
+        var result = await new SearchService(db).KerkoAsync(surname, firstName, pageSize: 1);
+
+        Assert.That(result.Person.Items.Single().Mbiemri, Is.EqualTo("Kuçi"));
+        foreach (var table in new[] { "Person", "Rrogat", "Targat", "Patronazhist" })
+        {
+            var index = $"IX_{table}_{indexPrefix}";
+            Assert.That(plans.Details.Count(detail => detail.StartsWith("SEARCH ") && detail.Contains(index)), Is.EqualTo(2),
+                string.Join(Environment.NewLine, plans.Details));
+        }
+    }
+
+    private sealed class SearchPlans : DbCommandInterceptor
+    {
+        public List<string> Details { get; } = [];
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            await using var plan = command.Connection!.CreateCommand();
+            plan.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+            foreach (DbParameter parameter in command.Parameters)
+            {
+                var copy = plan.CreateParameter();
+                copy.ParameterName = parameter.ParameterName;
+                copy.Value = parameter.Value;
+                plan.Parameters.Add(copy);
+            }
+
+            await using var reader = await plan.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                Details.Add(reader.GetString(3));
+            }
+            return result;
+        }
     }
 
     // ─── Diacritic normalization ─────────────────────────────────────

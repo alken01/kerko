@@ -165,12 +165,6 @@ public class SearchService(ApplicationDbContext db) : ISearchService
 
     // ─── Normalized prefix search (range query on indexed column) ───────
 
-    /// <summary>
-    /// Prefix-matches on precomputed normalized columns using a pure range query
-    /// (col &gt;= prefix AND col &lt;= prefix + '\uFFFF'), which is directly sargable
-    /// against the composite B-tree index on (MbiemriNormalized, EmriNormalized).
-    /// No per-row REPLACE/LOWER calls, no LIKE/ESCAPE — SQLite can seek the index.
-    /// </summary>
     private static async Task<PaginatedResult<TResponse>> PrefixSearchAsync<TEntity, TResponse>(
         DbSet<TEntity> dbSet,
         Expression<Func<TEntity, string?>> emriNormalizedSelector,
@@ -215,13 +209,18 @@ public class SearchService(ApplicationDbContext db) : ISearchService
         var hasMbiemri = mbiemri.Length > 0;
         var hasEmri = emri.Length > 0;
 
-        // (MbiemriNormalized >= mbiemri AND <= mbiemri+0xFFFF)
-        //  AND (EmriNormalized  >= emri AND <= emri+0xFFFF)
-        // One-sided calls omit the missing clause so SQLite can pick the matching
-        // single-column index (IX_*_EmriNormalized) instead of scanning the composite.
+        // SQLite can seek only one of two independent ranges. Use prefix length
+        // as a selectivity estimate, preferring the composite surname index on ties.
+        // COALESCE keeps the other range out of index selection. An empty string
+        // cannot match a non-empty prefix, so null names still fail the filter.
+        Expression FilterOnly(Expression column) => Expression.Coalesce(column, Expression.Constant(string.Empty));
+
         Expression condition = (hasMbiemri, hasEmri) switch
         {
-            (true, true) => Expression.AndAlso(RangeClause(mbiemriBody, mbiemri), RangeClause(emriBody, emri)),
+            (true, true) when mbiemri.Length >= emri.Length => Expression.AndAlso(
+                RangeClause(mbiemriBody, mbiemri), RangeClause(FilterOnly(emriBody), emri)),
+            (true, true) => Expression.AndAlso(
+                RangeClause(emriBody, emri), RangeClause(FilterOnly(mbiemriBody), mbiemri)),
             (true, false) => RangeClause(mbiemriBody, mbiemri),
             (false, true) => RangeClause(emriBody, emri),
             _ => throw new InvalidOperationException("BuildPrefixPredicate requires at least one prefix")
