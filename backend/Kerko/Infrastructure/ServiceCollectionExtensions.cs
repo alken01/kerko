@@ -82,13 +82,22 @@ public static class ServiceCollectionExtensions
         var capacity = configuration.GetValue<int>("Analytics:ChannelCapacity", 10_000);
         services.AddSingleton(_ => Channel.CreateBounded<RequestLog>(new BoundedChannelOptions(capacity)
         {
-            FullMode = BoundedChannelFullMode.DropWrite,
+            // TryWrite returns false when full, so the middleware can count drops.
+            FullMode = BoundedChannelFullMode.Wait,
             SingleReader = true,
             SingleWriter = false
         }));
 
         services.AddHostedService<RequestLogWriter>();
         services.AddHostedService<AnalyticsRetentionService>();
+        var backupDirectory = configuration["Analytics:BackupDirectory"];
+        if (!string.IsNullOrWhiteSpace(backupDirectory))
+        {
+            services.AddHostedService(sp => new AnalyticsBackupService(
+                sp.GetRequiredService<IServiceScopeFactory>(),
+                sp.GetRequiredService<ILogger<AnalyticsBackupService>>(),
+                backupDirectory));
+        }
 
         services.AddHttpClient("IpGeo", c =>
         {

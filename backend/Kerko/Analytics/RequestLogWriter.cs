@@ -153,26 +153,33 @@ public class RequestLogWriter(
             return;
         }
 
+        await using var scope = serviceProvider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AnalyticsDbContext>();
         try
         {
-            await geoService.ResolveLocationsAsync(batch);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Geolocation resolution failed, persisting without location");
-        }
-
-        try
-        {
-            await using var scope = serviceProvider.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<AnalyticsDbContext>();
             db.RequestLogs.AddRange(batch);
             await db.SaveChangesAsync();
         }
         catch (Exception ex)
         {
             KerkoMetrics.AnalyticsWriteFailures.Add(1);
+            KerkoMetrics.AnalyticsLogsDropped.Add(batch.Count);
             logger.LogWarning(ex, "Failed to write analytics batch of {Count} items", batch.Count);
+            return;
+        }
+
+        // Location is optional. Persist requests before waiting for the external lookup.
+        try
+        {
+            await geoService.ResolveLocationsAsync(batch);
+            if (db.ChangeTracker.HasChanges())
+            {
+                await db.SaveChangesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Logs saved but location enrichment failed");
         }
     }
 

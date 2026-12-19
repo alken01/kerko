@@ -68,6 +68,26 @@ public class AdminIntegrationTests
         return factory;
     }
 
+    [Test]
+    public async Task CachedSearch_StillRecordsBothRequests()
+    {
+        using var client = _factory.CreateClient();
+        // An underscore normalizes to empty, so this path needs no production data.
+        const string url = "https://localhost/api/kerko?emri=_";
+        using var first = await client.GetAsync(url);
+        using var second = await client.GetAsync(url);
+        Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(second.Headers.Age, Is.Not.Null);
+
+        // Stop the host to drain queued logs before reading the temporary database.
+        await _factory.DisposeAsync();
+        using var connection = new SqliteConnection($"Data Source={_analyticsTempDb}");
+        await connection.OpenAsync();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM RequestLogs WHERE Endpoint = 'kerko'";
+        Assert.That(await command.ExecuteScalarAsync(), Is.EqualTo(2));
+    }
+
     private async Task SeedLogsAsync(IEnumerable<RequestLog> rows)
     {
         using var scope = _factory.Services.CreateScope();
