@@ -11,6 +11,7 @@ import { AdminLink } from "@/components/ui/admin-link";
 import { SkeletonGrid } from "@/components/SkeletonCard";
 import { SearchResponse, TargatSearchResponse, PatronazhistSearchResponse, TabType } from "@/types/kerko";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { readSearch, resultTab, SearchSession, type Search } from "@/services/searchSession";
 import { ApiService } from "@/services/api";
 import { useSearchParams } from "next/navigation";
 import { useTranslation } from "@/i18n/TranslationContext";
@@ -25,16 +26,10 @@ function SearchContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>("person");
-  const [isTargaSearch, setIsTargaSearch] = useState(false);
-  const [isTelefonSearch, setIsTelefonSearch] = useState(false);
-  const [searchFormData, setSearchFormData] = useState<{
-    emri: string;
-    mbiemri: string;
-  } | null>(null);
-  const [currentSearchTerms, setCurrentSearchTerms] = useState<{
-    type: 'person' | 'targa' | 'telefon';
-    terms: string[];
-  } | null>(null);
+  const [session] = useState(() => new SearchSession());
+  const [search, setSearch] = useState<Search | null>(null);
+  const isTargaSearch = search?.type === "targa";
+  const isTelefonSearch = search?.type === "telefon";
   const [maidenNameHint, setMaidenNameHint] = useState(false);
 
   // Auto-dismiss errors after 5 seconds
@@ -45,24 +40,18 @@ function SearchContent() {
   }, [error]);
 
   const handleClear = useCallback(() => {
+    session.cancel();
+    setIsLoading(false);
     setSearchResults(null);
+    setSearch(null);
     setError(null);
-    setIsTargaSearch(false);
-    setIsTelefonSearch(false);
-  }, []);
+    setMaidenNameHint(false);
+    setActiveTab("person");
+  }, [session]);
 
   // Keyboard shortcuts (PRD 5.8)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        handleClear();
-        // Blur the active input so the user sees the cleared state
-        if (document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-        }
-        return;
-      }
-
       if (e.key === "/") {
         const tag = (document.activeElement as HTMLElement)?.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -76,120 +65,45 @@ function SearchContent() {
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [handleClear]);
-
-  const handleSearch = useCallback(async (emri: string, mbiemri: string, page: number = 1) => {
-    setIsLoading(true);
-    setError(null);
-    setSearchResults(null);
-    if (page === 1 && !searchParams.get("hint")) setMaidenNameHint(false);
-    setIsTargaSearch(false);
-    setIsTelefonSearch(false);
-
-    setActiveTab("person");
-    setCurrentSearchTerms({ type: 'person', terms: [emri, mbiemri] });
-
-    // A superseded request must not touch state — the newer search owns it.
-    let superseded = false;
-    try {
-      const data = await ApiService.searchPerson(emri, mbiemri, page);
-      setSearchResults(data);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        superseded = true;
-        return;
-      }
-      setError(err instanceof Error ? err.message : SEARCH_ERROR_KEY);
-    } finally {
-      if (!superseded) setIsLoading(false);
-    }
-  }, [searchParams]);
-
-  const handleSearchTarga = useCallback(async (numriTarges: string, page: number = 1) => {
-    setIsLoading(true);
-    setError(null);
-    setSearchResults(null);
-    setActiveTab("targat");
-    setIsTargaSearch(true);
-    setIsTelefonSearch(false);
-
-    setCurrentSearchTerms({ type: 'targa', terms: [numriTarges] });
-
-    let superseded = false;
-    try {
-      const data = await ApiService.searchTarga(numriTarges, page);
-      setSearchResults(data);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        superseded = true;
-        return;
-      }
-      setError(err instanceof Error ? err.message : SEARCH_ERROR_KEY);
-    } finally {
-      if (!superseded) setIsLoading(false);
-    }
   }, []);
 
-  const handleSearchTelefon = useCallback(async (numriTelefonit: string, page: number = 1) => {
+  const runSearch = useCallback((query: Search, page = 1, pagingTab?: TabType) => {
     setIsLoading(true);
     setError(null);
     setSearchResults(null);
-    setActiveTab("patronazhist");
-    setIsTargaSearch(false);
-    setIsTelefonSearch(true);
+    setActiveTab(resultTab(query, pagingTab));
+    setSearch(query);
 
-    setCurrentSearchTerms({ type: 'telefon', terms: [numriTelefonit] });
+    void session.run<AllSearchResults>(
+      (signal) => {
+        switch (query.type) {
+          case "person":
+            return ApiService.searchPerson(query.emri, query.mbiemri, page, signal);
+          case "targa":
+            return ApiService.searchTarga(query.targa, page, signal);
+          case "telefon":
+            return ApiService.searchTelefon(query.telefon, page, signal);
+        }
+      },
+      setSearchResults,
+      (err) => setError(err instanceof Error ? err.message : SEARCH_ERROR_KEY),
+      () => setIsLoading(false)
+    );
+  }, [session]);
 
-    let superseded = false;
-    try {
-      const data = await ApiService.searchTelefon(numriTelefonit, page);
-      setSearchResults(data);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        superseded = true;
-        return;
-      }
-      setError(err instanceof Error ? err.message : SEARCH_ERROR_KEY);
-    } finally {
-      if (!superseded) setIsLoading(false);
-    }
-  }, []);
-
-  // Handle URL parameters on initial load
   useEffect(() => {
-    const emri = searchParams.get("emri");
-    const mbiemri = searchParams.get("mbiemri");
-    const targa = searchParams.get("targa");
-    const telefon = searchParams.get("telefon");
-    const hint = searchParams.get("hint");
-
-    setMaidenNameHint(hint === "mbiemri");
-
-    if (targa) {
-      handleSearchTarga(targa);
-    } else if (telefon) {
-      handleSearchTelefon(telefon);
-    } else if (emri || mbiemri) {
-      setSearchFormData({ emri: emri ?? "", mbiemri: mbiemri ?? "" });
-      handleSearch(emri ?? "", mbiemri ?? "");
+    const query = readSearch(searchParams);
+    if (query) {
+      setMaidenNameHint(searchParams.get("hint") === "mbiemri");
+      runSearch(query);
+    } else {
+      handleClear();
     }
-  }, [searchParams, handleSearch, handleSearchTarga, handleSearchTelefon]);
-
+    return () => session.cancel();
+  }, [searchParams, runSearch, handleClear, session]);
 
   const handlePageChange = (page: number) => {
-    if (!currentSearchTerms) return;
-
-    switch (currentSearchTerms.type) {
-      case 'person':
-        handleSearch(currentSearchTerms.terms[0], currentSearchTerms.terms[1], page);
-        break;
-      case 'targa':
-        handleSearchTarga(currentSearchTerms.terms[0], page);
-        break;
-      case 'telefon':
-        handleSearchTelefon(currentSearchTerms.terms[0], page);
-        break;
-    }
+    if (search) runSearch(search, page, activeTab);
   };
 
   return (
@@ -198,7 +112,6 @@ function SearchContent() {
         <SearchForm
           onClear={handleClear}
           isLoading={isLoading}
-          defaultValues={searchFormData}
         />
       </div>
 
@@ -240,7 +153,7 @@ function SearchContent() {
             onPageChange={handlePageChange}
             isTargaSearch={isTargaSearch}
             isTelefonSearch={isTelefonSearch}
-            searchTerms={currentSearchTerms?.type === 'person' ? { emri: currentSearchTerms.terms[0], mbiemri: currentSearchTerms.terms[1] } : undefined}
+            searchTerms={search?.type === "person" ? search : undefined}
           />
         )}
       </div>

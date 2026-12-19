@@ -11,11 +11,6 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
-let currentController: AbortController | null = null;
-// Monotonic id per search; a response whose id is no longer current is stale
-// (its abort may not have landed in time) and must not reach the UI.
-let currentGeneration = 0;
-
 async function fetchApi<T>(url: string, fallbackErrorKey: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { headers: NGROK_HEADER, signal });
 
@@ -38,36 +33,20 @@ function buildParams(params: Record<string, string | number>): URLSearchParams {
   );
 }
 
-function startRequest(): { signal: AbortSignal; generation: number } {
-  if (currentController) {
-    currentController.abort();
-  }
-  currentController = new AbortController();
-  currentGeneration += 1;
-  return { signal: currentController.signal, generation: currentGeneration };
-}
-
-function throwIfStale(generation: number): void {
-  if (generation !== currentGeneration) {
-    throw new DOMException("Superseded by a newer search", "AbortError");
-  }
-}
-
 export class ApiService {
   static async searchPerson(
     emri: string,
     mbiemri: string,
     pageNumber: number = 1,
+    signal?: AbortSignal,
     pageSize: number = DEFAULT_PAGE_SIZE
   ): Promise<SearchResponse> {
-    const { signal, generation } = startRequest();
     const params = buildParams({ emri, mbiemri, pageNumber, pageSize });
     const data = await fetchApi<SearchResponse>(
       `${API_URL}/api/kerko?${params}`,
       PERSON_SEARCH_ERROR_KEY,
       signal
     );
-    throwIfStale(generation);
 
     if (
       !data ||
@@ -87,16 +66,15 @@ export class ApiService {
   static async searchTarga(
     numriTarges: string,
     pageNumber: number = 1,
+    signal?: AbortSignal,
     pageSize: number = DEFAULT_PAGE_SIZE
   ): Promise<TargatSearchResponse> {
-    const { signal, generation } = startRequest();
     const params = buildParams({ numriTarges, pageNumber, pageSize });
     const data = await fetchApi<TargatSearchResponse>(
       `${API_URL}/api/targat?${params}`,
       PLATE_SEARCH_ERROR_KEY,
       signal
     );
-    throwIfStale(generation);
 
     if (!data || data.items.length === 0) {
       throw new Error(NO_RESULTS_KEY);
@@ -108,16 +86,15 @@ export class ApiService {
   static async searchTelefon(
     numriTelefonit: string,
     pageNumber: number = 1,
+    signal?: AbortSignal,
     pageSize: number = DEFAULT_PAGE_SIZE
   ): Promise<PatronazhistSearchResponse> {
-    const { signal, generation } = startRequest();
     const params = buildParams({ numriTelefonit, pageNumber, pageSize });
     const data = await fetchApi<PatronazhistSearchResponse>(
       `${API_URL}/api/telefon?${params}`,
       PHONE_SEARCH_ERROR_KEY,
       signal
     );
-    throwIfStale(generation);
 
     if (!data || data.items.length === 0) {
       throw new Error(NO_RESULTS_KEY);
