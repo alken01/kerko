@@ -136,12 +136,21 @@ public class SearchService(ApplicationDbContext db) : ISearchService
     // ─── Generic paginated projection ────────────────────────────────────
 
     private static async Task<PaginatedResult<TResponse>> PaginateAsync<TEntity, TResponse>(
-        IQueryable<TEntity> query,
+        IOrderedQueryable<TEntity> query,
         Expression<Func<TEntity, TResponse>> projection,
         int pageNumber, int pageSize)
+        where TEntity : class
     {
+        var offset = (long)(pageNumber - 1) * pageSize;
+        if (offset > int.MaxValue)
+        {
+            throw new ArgumentException("Numri i faqes është shumë i madh", nameof(pageNumber));
+        }
+
+        // All four tables have an integer primary key. Break ties before paging.
         var items = await query
-            .Skip((pageNumber - 1) * pageSize)
+            .ThenBy(row => EF.Property<int>(row, "Id"))
+            .Skip((int)offset)
             .Take(pageSize)
             .Select(projection)
             .ToListAsync();

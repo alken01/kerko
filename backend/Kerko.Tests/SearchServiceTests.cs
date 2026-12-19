@@ -225,6 +225,32 @@ public class SearchServiceTests
 
     // ─── Pagination ──────────────────────────────────────────────────
 
+    [Test]
+    public async Task Search_TiedPrefixesUseIdOrderAcrossPages()
+    {
+        // The name index sorts these prefixes in the opposite order to their IDs.
+        _db.Person.AddRange(
+            MakePerson(8, "TestZ", "Sample", "Tiranë"),
+            MakePerson(9, "TestA", "Sample", "Tiranë"),
+            MakePerson(10, "Test", "Sample", "Tiranë"));
+        await _db.SaveChangesAsync();
+
+        var first = await _service.KerkoAsync("sample", "test", 1, 2);
+        var second = await _service.KerkoAsync("sample", "test", 2, 2);
+
+        Assert.That(first.Person.Items.Select(p => p.Emri), Is.EqualTo(new[] { "Test", "TestZ" }));
+        Assert.That(second.Person.Items.Single().Emri, Is.EqualTo("TestA"));
+        Assert.That(second.Person.Pagination.TotalItems, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void Search_RejectsOffsetsThatWouldWrapAround()
+    {
+        Assert.ThrowsAsync<ArgumentException>(() => _service.KerkoAsync("kuci", "andi", int.MaxValue, 10));
+        Assert.ThrowsAsync<ArgumentException>(() => _service.TargatAsync("AA123BB", int.MaxValue, 10));
+        Assert.ThrowsAsync<ArgumentException>(() => _service.TelefonAsync("06000000", int.MaxValue, 10));
+    }
+
     [TestCase(1, 1)]
     [TestCase(1, 5)]
     [TestCase(2, 1)]
