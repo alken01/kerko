@@ -22,7 +22,7 @@ public class AnalyticsRetentionService(
         while (await WaitForNextTickSafeAsync(timer, stoppingToken));
     }
 
-    private async Task PruneAsync(int retentionDays, CancellationToken cancellationToken)
+    internal async Task PruneAsync(int retentionDays, CancellationToken cancellationToken)
     {
         try
         {
