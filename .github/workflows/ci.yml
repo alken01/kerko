@@ -24,6 +24,18 @@ jobs:
             frontend:
               - 'frontend/**'
 
+  repository:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/check_repo.py
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+
   backend:
     name: Backend
     needs: changes

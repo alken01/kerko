@@ -13,34 +13,7 @@ import { PatronazhistCard } from "./PatronazhistCard";
 import { PersonCard } from "./PersonCard";
 import { RrogatCard } from "./RrogatCard";
 import { TargatCard } from "./TargatCard";
-
-function normalizeAlbanian(str: string): string {
-  return str.toLowerCase().replace(/ç/g, "c").replace(/ë/g, "e");
-}
-
-function splitByRelevance<T extends { emri: string | null; mbiemri: string | null }>(
-  items: T[],
-  searchEmri: string,
-  searchMbiemri: string
-): { exact: T[]; similar: T[] } {
-  const normEmri = normalizeAlbanian(searchEmri);
-  const normMbiemri = normalizeAlbanian(searchMbiemri);
-
-  const exact: T[] = [];
-  const similar: T[] = [];
-
-  for (const item of items) {
-    const itemEmri = normalizeAlbanian(item.emri || "");
-    const itemMbiemri = normalizeAlbanian(item.mbiemri || "");
-    if (itemEmri === normEmri && itemMbiemri === normMbiemri) {
-      exact.push(item);
-    } else {
-      similar.push(item);
-    }
-  }
-
-  return { exact, similar };
-}
+import { splitByRelevance } from "@/lib/relevance";
 
 function GroupedResultsGrid<T extends { emri: string | null; mbiemri: string | null }>({
   items,

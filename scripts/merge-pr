@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+case "${1-}" in
+  ''|*[!0-9]*) echo "Usage: scripts/merge-pr PR_NUMBER" >&2; exit 2 ;;
+esac
+exec gh pr merge "$1" --squash --delete-branch
