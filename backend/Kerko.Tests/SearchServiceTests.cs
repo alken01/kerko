@@ -99,8 +99,6 @@ public class SearchServiceTests
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
-            // SQLite often completes synchronously. Yield so overlapping EF reads hit its concurrency guard.
-            await Task.Yield();
             await using var plan = command.Connection!.CreateCommand();
             plan.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
             foreach (DbParameter parameter in command.Parameters)

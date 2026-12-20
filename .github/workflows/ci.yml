@@ -15,6 +15,17 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - uses: actions/checkout@v5
+      - name: Reject tracked databases and local credentials
+        run: |
+          files=$(git ls-files -- '*.db' '*.db-*' '*.sqlite' '*.sqlite3' 'backend/data/**' \
+            '*.pem' '.env' '*/.env' '.env.*' '*/.env.*' '*settings.local.json' \
+            'appsettings.*.json' '*/appsettings.*.json' \
+            ':(exclude,glob)**/.env.example' ':(exclude,glob)**/appsettings.Development.json')
+          if [ -n "$files" ]; then
+            echo "Remove these local files from Git:"
+            printf '%s\n' "$files"
+            exit 1
+          fi
       - uses: dorny/paths-filter@v3
         id: filter
         with:
@@ -23,18 +34,6 @@ jobs:
               - 'backend/**'
             frontend:
               - 'frontend/**'
-
-  repository:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - run: python3 scripts/check_repo.py
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
 
   backend:
     name: Backend
