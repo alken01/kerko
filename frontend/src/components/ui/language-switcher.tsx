@@ -11,7 +11,7 @@ export function LanguageSwitcher() {
       variant="ghost"
       size="icon"
       onClick={() => setLocale(locale === "sq" ? "en" : "sq")}
-      className="h-9 w-9 bg-surface-interactive hover:bg-surface-interactive-hover border-2 border-border-semantic-secondary transition-colors text-xs font-semibold text-text-primary"
+      className="h-9 w-9 bg-surface-interactive hover:bg-surface-interactive-hover border-2 border-border-semantic-secondary text-xs font-semibold text-text-primary"
       title={locale === "sq" ? "Switch to English" : "Shko në Shqip"}
     >
       {locale === "sq" ? "EN" : "SQ"}
