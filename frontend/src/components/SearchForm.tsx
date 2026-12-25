@@ -199,7 +199,7 @@ export function SearchForm({
               <button
                 type="button"
                 onClick={() => { setActiveTab("name"); setShowHistory(false); }}
-                className={`flex-1 px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${
+                className={`flex-1 px-3 py-2 text-xs sm:text-sm font-medium rounded-md ${
                   activeTab === "name"
                     ? "bg-surface-tertiary text-text-primary"
                     : "text-text-tertiary hover:text-text-primary hover:bg-surface-interactive"
@@ -210,7 +210,7 @@ export function SearchForm({
               <button
                 type="button"
                 onClick={() => { setActiveTab("targa"); setShowHistory(false); }}
-                className={`flex-1 px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${
+                className={`flex-1 px-3 py-2 text-xs sm:text-sm font-medium rounded-md ${
                   activeTab === "targa"
                     ? "bg-surface-tertiary text-text-primary"
                     : "text-text-tertiary hover:text-text-primary hover:bg-surface-interactive"
@@ -227,7 +227,7 @@ export function SearchForm({
                     setTelefon(ALBANIAN_PHONE_PREFIX);
                   }
                 }}
-                className={`flex-1 px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-all duration-200 ${
+                className={`flex-1 px-3 py-2 text-xs sm:text-sm font-medium rounded-md ${
                   activeTab === "telefon"
                     ? "bg-surface-tertiary text-text-primary"
                     : "text-text-tertiary hover:text-text-primary hover:bg-surface-interactive"

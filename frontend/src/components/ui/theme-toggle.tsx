@@ -12,7 +12,7 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon"
       onClick={toggleTheme}
-      className="h-9 w-9 bg-surface-interactive hover:bg-surface-interactive-hover border-2 border-border-semantic-secondary transition-colors"
+      className="h-9 w-9 bg-surface-interactive hover:bg-surface-interactive-hover border-2 border-border-semantic-secondary"
     >
       {theme === "light" ? (
         <Moon className="h-4 w-4 text-text-primary" />

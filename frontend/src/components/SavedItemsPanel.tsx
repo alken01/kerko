@@ -45,7 +45,7 @@ export function SavedItemsPanel() {
           "flex items-center justify-center",
           "w-12 h-12 rounded-xl",
           "bg-surface-secondary border border-border-semantic-primary",
-          "transition-all duration-200 active:scale-95",
+          "transition-transform duration-200 active:scale-95",
           "hover:bg-surface-interactive"
         )}
       >
