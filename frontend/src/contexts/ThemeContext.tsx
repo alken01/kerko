@@ -34,11 +34,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem("theme", theme);
       const root = document.documentElement;
 
-      if (theme === "dark") {
-        root.classList.add("dark");
-      } else {
-        root.classList.remove("dark");
-      }
+      root.classList.toggle("dark", theme === "dark");
+
+      // Match the browser tint to the active site palette, not the OS setting.
+      document.querySelector('meta[name="theme-color"]')?.setAttribute(
+        "content",
+        getComputedStyle(root).getPropertyValue("--surface-primary").trim(),
+      );
     }
   }, [theme, mounted]);
 
